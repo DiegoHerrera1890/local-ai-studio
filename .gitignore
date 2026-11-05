@@ -1,0 +1,48 @@
+# Environments and caches
+env/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.hypothesis/
+*.egg-info/
+build/
+dist/
+
+# Generated data and uploads: these can contain private content
+outputs/
+uploads/
+models/
+*.mp4
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+!docs/assets/*
+
+# Model weights
+*.safetensors
+*.gguf
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# Logs and local measurements
+*.log
+*.err
+*.csv
+
+# Secrets and personal settings
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+.leakcheck-private.txt
+.vscode/
+.idea/

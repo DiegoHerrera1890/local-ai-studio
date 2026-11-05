@@ -1,0 +1,10 @@
+Local AI Studio
+Copyright 2026 Local AI Studio contributors
+
+Licensed under the Apache License, Version 2.0.
+
+This product includes mathematics derived from comfy_kitchen (Apache-2.0) in
+src/lais/adapters/comfy_formats.py, used to read int8 ConvRot weight files.
+
+Model weights are not distributed with this project and are subject to their
+own licenses.

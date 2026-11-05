@@ -1,0 +1,37 @@
+name: Share a benchmark
+description: Tell us how a job ran on your GPU. No coding needed.
+labels: [benchmark]
+body:
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and VRAM
+      placeholder: RTX 4060, 8 GB
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: System RAM and operating system
+      placeholder: 32 GB, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: job
+    attributes:
+      label: Model and job
+      placeholder: wan2.2-ti2v-5b, 832x480, 97 frames, 15 steps
+    validations:
+      required: true
+  - type: input
+    id: result
+    attributes:
+      label: Time and peak VRAM
+      placeholder: 7 min, 5.2 GB
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: What "Show plan" predicted, and any error
+      description: Remove personal paths before posting.

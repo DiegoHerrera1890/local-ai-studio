@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Local AI Studio</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --border:#2a2f3a;
+    --text:#e7e9ee; --muted:#9aa3b2; --accent:#5b8cff; --ok:#3ecf8e;
+    --warn:#f2b34b; --bad:#f2685a; --vram:#5b8cff; --ram:#3ecf8e;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--panel)}
+  header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+  .pill{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--muted)}
+  .dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
+  main{display:grid;grid-template-columns:minmax(340px,420px) 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 12px}
+  .gauge{margin-bottom:12px}
+  .gauge .lbl{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;color:var(--muted)}
+  .bar{height:12px;border-radius:6px;background:var(--panel2);overflow:hidden}
+  .bar>span{display:block;height:100%;width:0;transition:width .4s ease}
+  .bar.vram>span{background:var(--vram)} .bar.ram>span{background:var(--ram)}
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tab{flex:1;text-align:center;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--muted);cursor:pointer;font-size:13px}
+  .tab.active{color:var(--text);border-color:var(--accent);background:#20263440}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px;font-size:13px;font-family:inherit}
+  textarea{min-height:110px;resize:vertical;font-family:var(--mono)}
+  .row{display:flex;gap:8px}.row>div{flex:1}
+  button{cursor:pointer;border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600}
+  .btn{background:var(--accent);color:#fff}.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .btns{display:flex;gap:8px;margin-top:14px}
+  .hidden{display:none}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12.5px;max-height:60vh;overflow:auto;margin:0}
+  .plan{font-size:13px}
+  .plan .strat{font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px}
+  .plan table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+  .plan td{padding:3px 0;color:var(--muted)}.plan td:last-child{text-align:right;color:var(--text);font-family:var(--mono)}
+  .note{font-size:12px;color:var(--muted);border-left:2px solid var(--accent);padding:4px 10px;margin-top:8px}
+  .bad{color:var(--bad)} .muted{color:var(--muted)}
+  .split{display:flex;gap:6px;align-items:baseline}
+  .val{font-family:var(--mono);font-size:12px}
+  img.preview,video.preview{max-width:100%;border-radius:8px;border:1px solid var(--border)}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:40px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛠️ Local AI Studio</h1>
+  <span class="pill"><span id="gpuDot" class="dot"></span><span id="gpuTxt">GPU…</span></span>
+  <span class="pill"><span id="ollamaDot" class="dot"></span>Ollama</span>
+  <span class="pill" id="clock" style="margin-left:auto"></span>
+</header>
+
+<main>
+  <!-- LEFT: controls -->
+  <section>
+    <div class="card">
+      <h2>Live memory</h2>
+      <div class="gauge">
+        <div class="lbl"><span>VRAM (GPU)</span><span class="val" id="vramTxt">– / –</span></div>
+        <div class="bar vram"><span id="vramBar"></span></div>
+      </div>
+      <div class="gauge">
+        <div class="lbl"><span>RAM (system)</span><span class="val" id="ramTxt">– / –</span></div>
+        <div class="bar ram"><span id="ramBar"></span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Models in memory</h2>
+      <div id="loadedBox"><div class="muted" style="font-size:12px">None loaded.</div></div>
+      <div class="note" style="margin-top:8px">Includes models loaded in Ollama by any other tool. Ollama keeps them for about 5 minutes after use; press Unload to free RAM/VRAM right away.</div>
+    </div>
+
+    <div class="card">
+      <h2>Task</h2>
+      <div class="tabs">
+        <div class="tab active" data-tab="image">Image</div>
+        <div class="tab" data-tab="video">Video</div>
+      </div>
+
+      <!-- IMAGE -->
+      <div id="panel-image">
+        <label>Model</label>
+        <select id="imgModel"></select>
+        <label>Prompt</label>
+        <textarea id="imgPrompt" placeholder="a cinematic photo of…"></textarea>
+        <label>Reference image (optional · img2img / editing)</label>
+        <input id="imgRef" type="file" accept="image/*" onchange="uploadRef('img')">
+        <div id="imgRefPrev"></div>
+        <div class="row">
+          <div><label>width</label><input id="imgW" type="number" value="1024"></div>
+          <div><label>height</label><input id="imgH" type="number" value="1024"></div>
+          <div><label>steps</label><input id="imgSteps" type="number" value="20"></div>
+        </div>
+        <div class="btns">
+          <button class="btn ghost" onclick="doPlan('image')">Show plan</button>
+          <button class="btn" onclick="doImage()">Generate image</button>
+        </div>
+      </div>
+
+      <!-- VIDEO -->
+      <div id="panel-video" class="hidden">
+        <label>Model</label>
+        <select id="vidModel"></select>
+        <label>Prompt</label>
+        <textarea id="vidPrompt" placeholder="a drone shot flying over…"></textarea>
+        <label>Start image (for image→video)</label>
+        <input id="vidRef" type="file" accept="image/*" onchange="uploadRef('vid')">
+        <div id="vidRefPrev"></div>
+        <div class="row">
+          <div><label>width</label><input id="vidW" type="number" value="832"></div>
+          <div><label>height</label><input id="vidH" type="number" value="480"></div>
+          <div><label>frames</label><input id="vidFrames" type="number" value="97"></div>
+          <div><label>steps</label><input id="vidSteps" type="number" value="15"></div>
+        </div>
+        <div class="btns">
+          <button class="btn ghost" onclick="doPlan('video')">Show plan</button>
+          <button class="btn" onclick="doVideo()">Generate video</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: preview -->
+  <section>
+    <div class="card">
+      <h2>Anti-OOM plan</h2>
+      <div id="planBox"><div class="empty">Press “Show plan” to see how much VRAM and RAM a job needs before running it.</div></div>
+    </div>
+    <div class="card">
+      <h2>Result</h2>
+      <div id="resultBox"><div class="empty">Your image or video will appear here.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let curTab = "image";
+
+// ---- live memory via WebSocket ----
+function connectMetrics(){
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws/metrics`);
+  ws.onmessage = ev => {
+    const b = JSON.parse(ev.data);
+    if(b.has_gpu && b.vram_total>0){
+      const pct = 100*b.vram_used/b.vram_total;
+      $("vramBar").style.width = pct+"%";
+      $("vramBar").style.background = pct>90?"var(--bad)":pct>75?"var(--warn)":"var(--vram)";
+      $("vramTxt").textContent = `${b.vram_used.toFixed(1)} / ${b.vram_total.toFixed(1)} GiB`;
+    } else { $("vramTxt").textContent = "no GPU"; }
+    const rp = 100*b.ram_used/b.ram_total;
+    $("ramBar").style.width = rp+"%";
+    $("ramBar").style.background = rp>90?"var(--bad)":rp>80?"var(--warn)":"var(--ram)";
+    $("ramTxt").textContent = `${b.ram_used.toFixed(1)} / ${b.ram_total.toFixed(1)} GiB`;
+  };
+  ws.onclose = () => setTimeout(connectMetrics, 2000);
+}
+
+async function refreshHealth(){
+  try{
+    const h = await (await fetch("/api/health")).json();
+    $("gpuDot").className = "dot "+(h.gpu?"on":"off");
+    $("gpuTxt").textContent = h.gpu?"GPU":"no GPU";
+    $("ollamaDot").className = "dot "+(h.ollama?"on":"off");
+  }catch(e){}
+}
+
+async function loadModels(){
+  const m = await (await fetch("/api/models")).json();
+  const bm = m.by_modality || {code:[],image:[],video:[]};
+  fill($("imgModel"), bm.image);
+  fill($("vidModel"), bm.video);
+}
+function fill(sel, arr){ sel.innerHTML = arr.map(v=>`<option>${v}</option>`).join(""); }
+
+// ---- tabs ----
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  t.classList.add("active"); curTab=t.dataset.tab;
+  ["image","video"].forEach(p=>$("panel-"+p).classList.toggle("hidden", p!==curTab));
+});
+
+// ---- plan ----
+async function doPlan(kind){
+  const body = planBody(kind);
+  $("planBox").innerHTML = `<div class="muted">Calculating…</div>`;
+  const p = await (await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json();
+  if(p.error && p.feasible===false){
+    $("planBox").innerHTML = `<div class="plan"><span class="strat bad">DOES NOT FIT</span><div class="note bad">${escapeHtml(p.error)}</div></div>`;
+    return;
+  }
+  if(p.error){ $("planBox").innerHTML = `<div class="note bad">${escapeHtml(p.error)}</div>`; return; }
+  $("planBox").innerHTML = `<div class="plan">
+    <span class="strat">${p.strategy}</span>
+    <table>
+      <tr><td>Estimated total</td><td>${p.estimate_total} GiB</td></tr>
+      <tr><td>· weights / kv / activations / overhead</td><td>${p.weights} / ${p.kv_cache} / ${p.activations} / ${p.overhead}</td></tr>
+      <tr><td>Split</td><td>~${p.gpu_gib} GiB VRAM + ~${p.ram_gib} GiB RAM</td></tr>
+      ${p.n_gpu_layers!=null?`<tr><td>gpu layers</td><td>${p.n_gpu_layers}</td></tr>`:""}
+      ${p.vae_tiling?`<tr><td>VAE tiling</td><td>on</td></tr>`:""}
+    </table>
+    ${(p.notes||[]).map(n=>`<div class="note">${escapeHtml(n)}</div>`).join("")}
+  </div>`;
+}
+function planBody(kind){
+  if(kind==="image") return {model:$("imgModel").value, width:+$("imgW").value, height:+$("imgH").value, steps:+$("imgSteps").value, frames:1};
+  return {model:$("vidModel").value, width:+$("vidW").value, height:+$("vidH").value, frames:+$("vidFrames").value, steps:+$("vidSteps").value};
+}
+
+// ---- generate image / video ----
+let generating = false;
+function doImage(){
+  return generate("image", "/api/image", {model:$("imgModel").value, prompt:$("imgPrompt").value,
+    width:+$("imgW").value, height:+$("imgH").value, steps:+$("imgSteps").value, init_image:refPaths.img});
+}
+function doVideo(){
+  return generate("video", "/api/video", {model:$("vidModel").value, prompt:$("vidPrompt").value,
+    width:+$("vidW").value, height:+$("vidH").value, frames:+$("vidFrames").value,
+    steps:+$("vidSteps").value, init_image:refPaths.vid});
+}
+async function generate(kind, url, body){
+  if(generating) return;
+  if(!body.prompt.trim()){ $("resultBox").innerHTML = `<div class="note bad">Enter a prompt.</div>`; return; }
+  generating = true;
+  const what = kind==="image" ? "image" : `${(body.frames/24).toFixed(1)} s video`;
+  const t0 = Date.now();
+  $("resultBox").innerHTML = `<div class="muted" id="genStatus"></div>`;
+  const tick = () => {
+    const s = Math.round((Date.now()-t0)/1000);
+    $("genStatus").textContent = `▶ Generating ${what} with ${body.model}… ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`
+      + (s<40 ? " (the first run loads the model, ~30 s)" : "");
+  };
+  tick(); const timer = setInterval(tick, 1000);
+  try{
+    const resp = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const r = await resp.json().catch(()=>({error:`server error (HTTP ${resp.status})`}));
+    if(r.error){ $("resultBox").innerHTML = `<div class="note bad">${escapeHtml(r.error)}</div>`; return; }
+    const media = kind==="image"
+      ? `<img class="preview" src="${r.url}"/>`
+      : `<video class="preview" src="${r.url}" controls autoplay loop muted playsinline></video>`;
+    $("resultBox").innerHTML = `${media}
+      <div class="muted" style="font-size:12px;margin-top:6px">✔ ${r.seconds} s · <a href="${r.url}" download>download</a></div>`;
+  }catch(e){
+    $("resultBox").innerHTML = `<div class="note bad">error: ${escapeHtml(String(e))}</div>`;
+  }finally{
+    clearInterval(timer); generating = false;
+  }
+}
+
+// ---- reference image upload ----
+const refPaths = {img:null, vid:null};
+async function uploadRef(kind){
+  const input = $(kind+"Ref"); const prev = $(kind+"RefPrev");
+  if(!input.files || !input.files[0]) return;
+  prev.innerHTML = `<div class="muted" style="font-size:12px">Uploading…</div>`;
+  const fd = new FormData(); fd.append("file", input.files[0]);
+  try{
+    const r = await (await fetch("/api/upload",{method:"POST",body:fd})).json();
+    if(r.error){ prev.innerHTML = `<div class="note bad">${escapeHtml(r.error)}</div>`; return; }
+    refPaths[kind] = r.path;
+    prev.innerHTML = `<img class="preview" src="${r.url}" style="max-height:120px;margin-top:6px"/>
+      <div class="muted" style="font-size:11px">reference ready (${r.size_kb} KB)</div>`;
+  }catch(e){ prev.innerHTML = `<div class="note bad">upload failed: ${escapeHtml(String(e))}</div>`; }
+}
+
+// ---- loaded models widget ----
+async function loadLoaded(){
+  try{
+    const d = await (await fetch("/api/loaded")).json();
+    const box = $("loadedBox");
+    if(!d.models || !d.models.length){ box.innerHTML = `<div class="muted" style="font-size:12px">None loaded.</div>`; return; }
+    box.innerHTML = d.models.map(m=>`<div class="split" style="justify-content:space-between;margin-bottom:6px">
+      <span class="val">${escapeHtml(m.name)} <span class="muted">(${m.vram_gib} VRAM + ${m.ram_gib} RAM)</span></span>
+      <button class="btn ghost" style="padding:4px 10px;font-size:12px" data-model="${escapeHtml(m.name)}" onclick="unloadModel(this.dataset.model)">Unload</button>
+    </div>`).join("");
+  }catch(e){}
+}
+async function unloadModel(name){
+  await fetch("/api/unload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:name})});
+  setTimeout(loadLoaded, 600);
+}
+function escapeHtml(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+
+setInterval(()=>{$("clock").textContent=new Date().toLocaleTimeString();},1000);
+connectMetrics(); refreshHealth(); loadModels(); loadLoaded();
+setInterval(refreshHealth,5000); setInterval(loadLoaded,4000);
+</script>
+</body>
+</html>
