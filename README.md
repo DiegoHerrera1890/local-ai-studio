@@ -179,6 +179,32 @@ Early days, and plenty of room to shape it. Tested only on Windows with one NVID
 - [ ] More models: FLUX, SDXL and others
 - [ ] Translate the remaining Spanish code comments to English
 
+## Running with Docker (NVIDIA GPU)
+
+### Prerequisites
+- Docker Engine
+- [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed on the host
+
+### Build the image
+```bash: docker build -t lais-app .```
+
+### Run the container
+Mount your local model weights directory to `/models` (read-only via `LAIS_MODELS_DIR`) and a local directory for generated outputs (`LAIS_OUTPUTS_DIR`).
+
+> **Security note:** This API has no authentication. Always publish the port on loopback only (`-p 127.0.0.1:8000:8000`), never `-p 8000:8000`, so it is not exposed to your local network or the internet.
+
+```bash
+docker run --rm --gpus all \
+  -p 127.0.0.1:8000:8000 \
+  -e LAIS_MODELS_DIR=/models \
+  -e LAIS_OUTPUTS_DIR=/app/outputs \
+  -v /path/to/your/models:/models:ro \
+  -v /path/to/your/outputs:/app/outputs \
+  lais-app
+```
+
+Open `http://127.0.0.1:8000` in your browser once the server starts.
+
 ## Contributing
 
 Bug reports, benchmarks from your GPU and pull requests are all welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), or pick something labeled `good first issue`. Sharing a benchmark takes five minutes and needs no coding.
@@ -198,3 +224,6 @@ Built on [diffusers](https://github.com/huggingface/diffusers), [PyTorch](https:
 **If this got a model running on your GPU, a ⭐ helps others find it.**
 
 </div>
+
+
+
