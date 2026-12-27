@@ -466,11 +466,15 @@ def create_app(metrics: MetricsProvider | None = None) -> FastAPI:
 app = create_app()
 
 
-def run(host: str = "127.0.0.1", port: int = 8000) -> None:
+def run(host: str | None = None, port: int | None = None) -> None:
+    import os
     import uvicorn
 
+    host = host or os.getenv("HOST", "127.0.0.1")
+    port = port or int(os.getenv("PORT", "8000"))
     uvicorn.run(app, host=host, port=port)
 
 
 if __name__ == "__main__":
     run()
+
